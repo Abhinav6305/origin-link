@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Scratch to See</title>
+  <style>
+    body{
+      margin:0;
+      height:100vh;
+      background:#000;
+      color:#fff;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      font-family:Inter,system-ui,Arial;
+    }
+
+    .title{
+      font-size:24px;
+      letter-spacing:1px;
+      margin-bottom:18px;
+      opacity:0.9;
+    }
+
+    .scratch-card{
+      width:520px;
+      height:380px;
+      border-radius:14px;
+      overflow:hidden;
+      position:relative;
+      background:#111;
+      box-shadow:0 8px 30px rgba(255,255,255,0.05),0 3px 12px rgba(0,0,0,0.6);
+    }
+
+    .reveal-area{
+      position:absolute;
+      inset:0;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      z-index:1;
+    }
+
+    .poster{
+      max-width:88%;
+      max-height:70%;
+      border-radius:8px;
+      background:#fff;
+      padding:6px;
+      box-shadow:0 6px 24px rgba(0,0,0,0.5);
+    }
+
+    .scratch-canvas{
+      position:absolute;
+      inset:0;
+      z-index:3;
+      cursor:crosshair;
+      touch-action:none;
+    }
+
+    /* Fullscreen poster */
+    .fullview{
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,0.9);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .35s ease;
+      z-index:999;
+    }
+    .fullview.open{opacity:1;pointer-events:auto}
+
+    .fullview img{
+      max-width:92vw;
+      max-height:92vh;
+      object-fit:contain;
+      border-radius:10px;
+      background:#fff;
+      padding:10px;
+    }
+
+    .close-btn{
+      position:absolute;
+      top:20px;
+      right:20px;
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.3);
+      padding:8px 12px;
+      border-radius:8px;
+      color:#fff;
+      cursor:pointer;
+      font-size:16px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="title">Unveil the Moment</div>
+
+  <div class="scratch-card">
+      <div class="reveal-area">
+        <img class="poster" id="posterImg" src="White and Blue Modern Professional Simple Tech Exhibition Instagram Post.svg" alt="poster">
+      </div>
+      <canvas class="scratch-canvas" id="scratchCanvas" width="420" height="320"></canvas>
+  </div>
+
+  <div class="fullview" id="fullview">
+    <button class="close-btn" id="closeFull">✕</button>
+    <img id="fullPoster" src="White and Blue Modern Professional Simple Tech Exhibition Instagram Post.svg" alt="Full Poster" />
+  </div>
+
+<script>
+const canvas=document.getElementById('scratchCanvas');
+const ctx=canvas.getContext('2d');
+const fullview=document.getElementById('fullview');
+const closeFull=document.getElementById('closeFull');
+
+function fitCanvas(){
+  const rect=canvas.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=rect.width*dpr;
+  canvas.height=rect.height*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+
+function drawOverlay(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#bdbdbd';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.globalCompositeOperation='destination-out';
+}
+
+let drawing=false;
+let lastPoint=null;
+const brushSize=30;
+
+function getPos(e){
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+  const y=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+  return {x,y};
+}
+
+function pointerDown(e){drawing=true;lastPoint=getPos(e);erase(lastPoint.x,lastPoint.y);checkReveal();}
+function pointerMove(e){if(!drawing)return;const p=getPos(e);erase(p.x,p.y);lastPoint=p;}
+function pointerUp(){drawing=false;lastPoint=null;}
+
+function erase(x,y){ctx.beginPath();ctx.arc(x,y,brushSize,0,Math.PI*2);ctx.fill();}
+
+function computeReveal(){
+  const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+  let clear=0,total=data.length/4;
+  for(let i=3;i<data.length;i+=16){if(data[i]===0)clear++;}
+  return (clear/(total/4))*100;
+}
+
+function checkReveal(){
+  const pct=computeReveal();
+  if(pct>1){
+    revealOverlay();
+    setTimeout(()=>openFullView(),300);
+  }
+}
+
+function revealOverlay(){canvas.style.transition='opacity .5s';canvas.style.opacity='0';setTimeout(()=>{canvas.style.pointerEvents='none';},500);} 
+function openFullView(){fullview.classList.add('open');}
+function closeFullView(){fullview.classList.remove('open');}
+
+closeFull.onclick=closeFullView;
+fullview.onclick=e=>{if(e.target===fullview)closeFullView();}
+
+canvas.addEventListener('pointerdown',pointerDown);
+window.addEventListener('pointermove',pointerMove);
+window.addEventListener('pointerup',pointerUp);
+canvas.addEventListener('touchstart',pointerDown,{passive:false});
+canvas.addEventListener('touchmove',pointerMove,{passive:false});
+canvas.addEventListener('touchend',pointerUp);
+
+fitCanvas();
+drawOverlay();
+</script>
+
+</body>
+</html>
